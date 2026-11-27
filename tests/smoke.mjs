@@ -26,7 +26,8 @@ for (const [locale, timezoneId] of [['de-DE', 'Europe/Berlin'], ['en-NZ', 'Pacif
     if (flag === '--ack') {
       const row = page.locator('[data-testid="incident-row"]').nth(2);
       const id = await row.getAttribute('data-id');
-      await row.locator('[data-testid="ack"]').click();
+      await row.click();
+      await page.locator('[data-testid="panel-ack"]').click();
       await row.locator('[data-testid="acked"]').waitFor();
       await page.waitForTimeout(4500);
       console.log('  acked', id, 'still acked after refresh:', await page.locator(`[data-id="${id}"] [data-testid="acked"]`).count());

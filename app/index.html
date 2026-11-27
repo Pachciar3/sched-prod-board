@@ -23,6 +23,19 @@
       <p id="error" class="error" role="alert" hidden></p>
       <ul data-testid="incident-list" class="list" hidden></ul>
     </main>
+    <!-- R2: Ack lives here, not in the row. The panel is fixed to the window, so it never moves when
+         the list does, and it stays bound to the incident it names. -->
+    <aside data-testid="incident-panel" class="panel" aria-label="Incident" tabindex="-1" hidden>
+      <button type="button" id="panel-close" class="close">Close</button>
+      <h2 id="panel-id"></h2>
+      <p id="panel-what"></p>
+      <p id="panel-meta"></p>
+      <div class="panel-action">
+        <button type="button" data-testid="panel-ack" class="ack">Ack</button>
+        <p id="panel-acked" class="acked" hidden>✓ acked</p>
+        <p id="panel-error" class="error" role="alert" hidden></p>
+      </div>
+    </aside>
     <footer>sched-prod incident board · build <code data-testid="build-sha">__BUILD_SHA__</code></footer>
   </body>
 </html>

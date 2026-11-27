@@ -19,10 +19,17 @@ const timeFmt = new Intl.DateTimeFormat(undefined, {
   timeZoneName: 'short',
 });
 
-// One <li> per incident id. Rows are kept and reused across refreshes, so an acked row stays acked
-// and a button the user is about to press is not destroyed and rebuilt under the pointer.
+// One <li> per incident id. Rows are kept and reused across refreshes: an acked row stays acked and
+// a row is never removed and rebuilt under the pointer.
 const rows = new Map();
 const acked = new Map(); // id -> ackedAt
+const pending = new Set(); // ids with an ack on the way
+const failed = new Map(); // id -> error message of the last try
+
+const panel = document.querySelector('[data-testid="incident-panel"]');
+const panelAck = panel.querySelector('[data-testid="panel-ack"]');
+const part = (id) => document.getElementById(id);
+let open = null; // the incident the panel shows; set only by the viewer, never by a refresh
 
 function el(tag, attrs = {}, text) {
   const node = document.createElement(tag);
@@ -35,39 +42,84 @@ function ackedMark(at) {
   return el('span', { 'data-testid': 'acked', class: 'acked', title: at }, '✓ acked');
 }
 
+function timeEl(iso) {
+  return el('time', { datetime: iso, title: iso }, timeFmt.format(new Date(iso)));
+}
+
+// R2: a row only opens its panel. It sends nothing, so a click that lands on the wrong row costs
+// nothing: the panel names what was opened before anyone can ack it.
 function buildRow(i) {
-  const li = el('li', { 'data-testid': 'incident-row', 'data-id': i.id, class: `row ${i.severity}` });
+  const li = el('li', { 'data-testid': 'incident-row', 'data-id': i.id, class: `row ${i.severity}`, tabindex: '0', 'aria-haspopup': 'dialog' });
   li.append(
     el('span', { class: 'id' }, i.id),
     el('span', { class: 'sev' }, i.severity),
     el('span', { class: 'what' }, `${i.service} · ${i.region} · ${i.summary}`),
-    el('time', { datetime: i.openedAt, title: i.openedAt }, timeFmt.format(new Date(i.openedAt))),
+    timeEl(i.openedAt),
+    el('span', { class: 'action' }),
   );
-  const slot = el('span', { class: 'action' });
-  if (acked.has(i.id)) slot.append(ackedMark(acked.get(i.id)));
-  else {
-    const btn = el('button', { type: 'button', 'data-testid': 'ack', class: 'ack' }, 'Ack');
-    btn.addEventListener('click', () => onAck(i.id, btn, slot));
-    slot.append(btn);
-  }
-  li.append(slot);
+  li.addEventListener('click', () => openPanel(i));
+  li.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    openPanel(i);
+  });
   return li;
 }
 
-async function onAck(id, btn, slot) {
-  btn.disabled = true;
-  btn.textContent = 'Acking…';
+function openPanel(incident) {
+  open = incident;
+  part('panel-id').textContent = incident.id;
+  part('panel-what').textContent = `${incident.service} · ${incident.region} · ${incident.summary}`;
+  part('panel-meta').replaceChildren(`${incident.severity} · opened `, timeEl(incident.openedAt));
+  panel.hidden = false;
+  drawPanelAction();
+  markSelected();
+  panel.focus({ preventScroll: true });
+}
+
+function closePanel() {
+  open = null;
+  panel.hidden = true;
+  markSelected();
+}
+
+function markSelected() {
+  for (const [id, li] of rows) li.classList.toggle('selected', id === open?.id);
+}
+
+function drawPanelAction() {
+  if (!open) return;
+  const done = acked.has(open.id);
+  const busy = pending.has(open.id);
+  panelAck.hidden = done;
+  panelAck.disabled = busy;
+  panelAck.textContent = busy ? 'Acking…' : `Ack ${open.id}`;
+  part('panel-acked').hidden = !done;
+  part('panel-error').textContent = failed.get(open.id) ?? '';
+  part('panel-error').hidden = !failed.has(open.id);
+}
+
+// The id is read once, at the click: opening another incident while this one is on the way cannot
+// move the ack to it.
+async function onAck(id) {
+  pending.add(id);
+  failed.delete(id);
+  drawPanelAction();
   try {
     const reply = await ack(id); // R2: api.js sends the latest cursor and keeps the receipt
     acked.set(id, reply.ackedAt);
-    slot.replaceChildren(ackedMark(reply.ackedAt));
-    showError('');
+    rows.get(id)?.querySelector('.action').replaceChildren(ackedMark(reply.ackedAt));
   } catch (err) {
-    btn.disabled = false;
-    btn.textContent = 'Ack';
-    showError(`Ack failed for ${id}: ${err.message}`);
+    failed.set(id, `Ack failed for ${id}: ${err.message}`);
+  } finally {
+    pending.delete(id);
+    drawPanelAction();
   }
 }
+
+panelAck.addEventListener('click', () => open && onAck(open.id));
+part('panel-close').addEventListener('click', closePanel);
+addEventListener('keydown', (e) => e.key === 'Escape' && closePanel());
 
 function showError(msg) {
   errorBox.textContent = msg;
@@ -85,6 +137,7 @@ function render(page) {
     if (!li) {
       li = buildRow(i);
       rows.set(i.id, li);
+      if (acked.has(i.id)) li.querySelector('.action').append(ackedMark(acked.get(i.id)));
     }
     const want = prev ? prev.nextSibling : list.firstChild;
     if (li !== want) list.insertBefore(li, want);
@@ -107,7 +160,7 @@ async function tick() {
   try {
     render(await fetchIncidents());
     loader.remove();
-    if (!errorBox.textContent.startsWith('Ack')) showError('');
+    showError('');
   } catch (err) {
     showError(`Could not load incidents: ${err.message}`);
   } finally {
