@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- R6: build sha; scripts/build.mjs replaces f134594f23b04ffc00e0ede4ffe562b55b53d022 with the git commit at deploy time. -->
+    <meta name="build" content="f134594f23b04ffc00e0ede4ffe562b55b53d022" />
+    <title>sched-prod · incidents</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1>incidents</h1>
+      <p class="sub">sched-prod · tonight · <span id="updated"></span></p>
+    </header>
+    <main data-testid="board">
+      <!-- R3: shown until the first answer arrives; app.js removes it. -->
+      <div data-testid="loader" class="loader" role="status" aria-live="polite">
+        <span class="spinner" aria-hidden="true"></span> Loading incidents…
+      </div>
+      <p data-testid="empty" class="empty" hidden>No incidents tonight.</p>
+      <p id="error" class="error" role="alert" hidden></p>
+      <ul data-testid="incident-list" class="list" hidden></ul>
+    </main>
+    <footer>sched-prod incident board · build <code data-testid="build-sha">f134594f23b04ffc00e0ede4ffe562b55b53d022</code></footer>
+  </body>
+</html>
