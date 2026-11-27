@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <!-- R6: build sha; scripts/build.mjs stamps the git commit here and in the footer at deploy time. -->
-    <meta name="build" content="287796615d1c899b1b4984b0f1e8a633428c908e" />
+    <meta name="build" content="c11acdfc8f10d2b3cad4ff887854669ae1b6db6e" />
     <title>sched-prod · incidents</title>
     <link rel="stylesheet" href="style.css" />
     <script type="module" src="app.js"></script>
@@ -23,6 +23,19 @@
       <p id="error" class="error" role="alert" hidden></p>
       <ul data-testid="incident-list" class="list" hidden></ul>
     </main>
-    <footer>sched-prod incident board · build <code data-testid="build-sha">287796615d1c899b1b4984b0f1e8a633428c908e</code></footer>
+    <!-- R2: Ack lives here, not in the row. The panel is fixed to the window, so it never moves when
+         the list does, and it stays bound to the incident it names. -->
+    <aside data-testid="incident-panel" class="panel" aria-label="Incident" tabindex="-1" hidden>
+      <button type="button" id="panel-close" class="close">Close</button>
+      <h2 id="panel-id"></h2>
+      <p id="panel-what"></p>
+      <p id="panel-meta"></p>
+      <div class="panel-action">
+        <button type="button" data-testid="panel-ack" class="ack">Ack</button>
+        <p id="panel-acked" class="acked" hidden>✓ acked</p>
+        <p id="panel-error" class="error" role="alert" hidden></p>
+      </div>
+    </aside>
+    <footer>sched-prod incident board · build <code data-testid="build-sha">c11acdfc8f10d2b3cad4ff887854669ae1b6db6e</code></footer>
   </body>
 </html>
